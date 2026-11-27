@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Generator
 import warnings
 
 import pytest
@@ -8,9 +9,15 @@ from pytestqt.exceptions import (
     _is_exception_capture_enabled,
     _QtExceptionCaptureManager,
 )
-from pytestqt.logging import QtLoggingPlugin, _QtMessageCapture
+from pytestqt.logging import QtLoggingPlugin, _QtMessageCapture, _QT_LOG_CAPTURE_KEY
 from pytestqt.qt_compat import qt_api
 from pytestqt.qtbot import QtBot, _close_widgets
+
+
+_QT_EXCEPTION_CAPTURE_KEY: pytest.StashKey[_QtExceptionCaptureManager] = (
+    pytest.StashKey()
+)
+_QT_EXCEPTION_CAPTURE_ENABLED_KEY: pytest.StashKey[bool] = pytest.StashKey()
 
 
 @pytest.fixture(scope="session")
@@ -108,10 +115,17 @@ def qtbot(qapp, request):
 
 
 @pytest.fixture
-def qtlog(request):
-    """Fixture that can access messages captured during testing"""
-    if hasattr(request._pyfuncitem, "qt_log_capture"):
-        return request._pyfuncitem.qt_log_capture
+def qtlog(request: pytest.FixtureRequest) -> _QtMessageCapture:
+    """
+    Fixture giving access to the Qt messages captured during the test.
+
+    Returns an empty capture when capturing is disabled (``no_qt_log`` mark or
+    ``--no-qt-log``).
+    """
+    item: pytest.Item = request.node
+    capture = item.stash.get(_QT_LOG_CAPTURE_KEY, None)
+    if capture is not None:
+        return capture
     else:
         return _QtMessageCapture([])  # pragma: no cover
 
@@ -181,16 +195,14 @@ def pytest_addoption(parser):
 
 def _get_exception_capture_enabled(item: pytest.Item) -> bool:
     """
-    Return whether Qt exception capture is enabled for the item, computing it
-    only once and storing it in the item's ``qt_exception_capture_enabled``
-    attribute: setup, call and teardown must agree even if a fixture applies
-    the marker in between, otherwise setup's capture manager would be missing
-    (or left running) in the later phases.
+    Return whether Qt exception capture is enabled for the item, caching it in
+    the item's stash so the marker is evaluated (and validated) only once, during
+    collection.
     """
-    enabled: bool | None = getattr(item, "qt_exception_capture_enabled", None)
+    enabled = item.stash.get(_QT_EXCEPTION_CAPTURE_ENABLED_KEY, None)
     if enabled is None:
         enabled = _is_exception_capture_enabled(item)
-        setattr(item, "qt_exception_capture_enabled", enabled)
+        item.stash[_QT_EXCEPTION_CAPTURE_ENABLED_KEY] = enabled
     return enabled
 
 
@@ -203,48 +215,57 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 
 @pytest.hookimpl(wrapper=True, tryfirst=True)
-def pytest_runtest_setup(item):
+def pytest_runtest_setup(
+    item: pytest.Item,
+) -> Generator[None, list[object], list[object]]:
     """
     Hook called before test setup starts, to start capturing exceptions
     as early as possible.
     """
-    capture_enabled = _get_exception_capture_enabled(item)
-    if capture_enabled:
-        item.qt_exception_capture_manager = _QtExceptionCaptureManager()
-        item.qt_exception_capture_manager.start()
+    capture_manager = None
+    if _get_exception_capture_enabled(item):
+        capture_manager = _QtExceptionCaptureManager()
+        item.stash[_QT_EXCEPTION_CAPTURE_KEY] = capture_manager
+        capture_manager.start()
     result = yield
     _process_events()
-    if capture_enabled:
-        item.qt_exception_capture_manager.fail_if_exceptions_occurred("SETUP")
+    if capture_manager is not None:
+        capture_manager.fail_if_exceptions_occurred("SETUP")
     return result
 
 
 @pytest.hookimpl(wrapper=True, tryfirst=True)
-def pytest_runtest_call(item):
+def pytest_runtest_call(
+    item: pytest.Item,
+) -> Generator[None, list[object], list[object]]:
+    """Fail the test if Qt exceptions were captured during the call."""
     result = yield
     _process_events()
-    capture_enabled = _get_exception_capture_enabled(item)
-    if capture_enabled:
-        item.qt_exception_capture_manager.fail_if_exceptions_occurred("CALL")
+    capture_manager = item.stash.get(_QT_EXCEPTION_CAPTURE_KEY, None)
+    if capture_manager is not None:
+        capture_manager.fail_if_exceptions_occurred("CALL")
     return result
 
 
 @pytest.hookimpl(wrapper=True, trylast=True)
-def pytest_runtest_teardown(item):
+def pytest_runtest_teardown(
+    item: pytest.Item,
+) -> Generator[None, list[object], list[object]]:
     """
-    Hook called after each test tear down, to process any pending events and
-    avoiding leaking events to the next test. Also, if exceptions have
-    been captured during fixtures teardown, fail the test.
+    Hook wrapping each test teardown: closes the widgets registered with ``qtbot``
+    and processes pending events before fixtures are torn down, so events don't
+    leak into the next test, and fails the test if Qt exceptions were captured
+    during teardown.
     """
+    capture_manager = item.stash.get(_QT_EXCEPTION_CAPTURE_KEY, None)
     _process_events()
     _close_widgets(item)
     _process_events()
     result = yield
     _process_events()
-    capture_enabled = _get_exception_capture_enabled(item)
-    if capture_enabled:
-        item.qt_exception_capture_manager.fail_if_exceptions_occurred("TEARDOWN")
-        item.qt_exception_capture_manager.finish()
+    if capture_manager is not None:
+        capture_manager.fail_if_exceptions_occurred("TEARDOWN")
+        capture_manager.finish()
     return result
 
 

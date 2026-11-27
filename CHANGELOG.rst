@@ -21,6 +21,7 @@ UNRELEASED
   re-enables exception capture for a test even when it is disabled in the ini file.
   The argument must be a ``bool``; anything else raises a ``pytest.UsageError``.
   Using the marker without arguments still disables capture (`#576`_).
+- ``pytest`` 7.0 or newer is now required.
 
 ..  _#402: https://github.com/pytest-dev/pytest-qt/issues/402
 ..  _#549: https://github.com/pytest-dev/pytest-qt/issues/549
