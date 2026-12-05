@@ -291,6 +291,35 @@ def test_no_capture_preserves_custom_excepthook(pytester: pytest.Pytester) -> No
     res.stdout.fnmatch_lines(["*2 passed*"])
 
 
+def test_capture_restores_excepthook_when_teardown_fails(
+    pytester: pytest.Pytester,
+) -> None:
+    """
+    A fixture failing on teardown must not leave the capturing excepthook installed
+    for the following tests.
+    """
+    pytester.makepyfile("""
+        import pytest
+        import sys
+
+        original_excepthook = sys.excepthook
+
+        @pytest.fixture
+        def failing_teardown():
+            yield
+            raise RuntimeError("teardown failed")
+
+        def test_failing_teardown(failing_teardown):
+            assert sys.excepthook is not original_excepthook
+
+        @pytest.mark.qt_no_exception_capture
+        def test_excepthook_restored():
+            assert sys.excepthook is original_excepthook
+    """)
+    res = pytester.runpytest()
+    res.assert_outcomes(passed=2, errors=1)
+
+
 def test_exception_capture_on_call(pytester: pytest.Pytester) -> None:
     """
     Exceptions should also be captured during test execution.

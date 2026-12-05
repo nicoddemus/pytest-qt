@@ -257,16 +257,22 @@ def pytest_runtest_teardown(
     leak into the next test, and fails the test if Qt exceptions were captured
     during teardown.
     """
-    capture_manager = item.stash.get(_QT_EXCEPTION_CAPTURE_KEY, None)
-    _process_events()
-    _close_widgets(item)
-    _process_events()
-    result = yield
-    _process_events()
-    if capture_manager is not None:
-        capture_manager.fail_if_exceptions_occurred("TEARDOWN")
-        capture_manager.finish()
-    return result
+    stash = item.stash
+    capture_manager = stash.get(_QT_EXCEPTION_CAPTURE_KEY, None)
+    # Restore sys.excepthook even if closing widgets or the teardown itself raises.
+    try:
+        _process_events()
+        _close_widgets(item)
+        _process_events()
+        result = yield
+        _process_events()
+        if capture_manager is not None:
+            capture_manager.fail_if_exceptions_occurred("TEARDOWN")
+        return result
+    finally:
+        if capture_manager is not None:
+            capture_manager.finish()
+            del stash[_QT_EXCEPTION_CAPTURE_KEY]
 
 
 def _process_events():
