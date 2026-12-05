@@ -86,7 +86,7 @@ Features
 Requirements
 ============
 
-``pytest-qt`` requires Python 3.7+.
+``pytest-qt`` requires Python 3.11+.
 
 Works with either PySide6_, PyQt6_ or PyQt5_, picking whichever
 is available on the system, giving preference to the first one installed in

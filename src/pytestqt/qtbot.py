@@ -9,12 +9,13 @@ from typing import (
     TYPE_CHECKING,
     Literal,
     Any,
+    Self,
+    TypeAlias,
     cast,
 )
 from collections.abc import Generator, Iterator
 from pathlib import Path
 import pytest
-from typing_extensions import Self, TypeAlias
 
 from pytestqt.exceptions import TimeoutError, ScreenshotError
 from pytestqt.qt_compat import qt_api

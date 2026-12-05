@@ -1,6 +1,8 @@
 UNRELEASED
 ----------
 
+- Dropped support for EOL Python 3.9 and 3.10; Python 3.11+ is now required.
+- ``typing_extensions`` is no longer a dependency.
 - Added official support for Python 3.14.
 - Python 3.15 is now tested in CI.
 - Document ``qtbot`` key and mouse methods as regular methods rather than
