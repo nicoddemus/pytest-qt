@@ -518,7 +518,7 @@ class QtBot:
     @contextlib.contextmanager
     def assertNotEmitted(
         self, signal: SignalInstance, *, wait: int = 0
-    ) -> Generator[None, None, None]:
+    ) -> Generator[None]:
         """
         .. versionadded:: 1.11
 
