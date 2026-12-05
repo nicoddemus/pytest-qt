@@ -10,7 +10,6 @@ from typing import Optional
 
 import pytest
 from typing_extensions import Unpack
-from pytestqt.utils import get_marker
 
 CapturedException = tuple[type[BaseException], BaseException, Optional[TracebackType]]
 CapturedExceptions = list[CapturedException]
@@ -81,7 +80,9 @@ class _QtExceptionCaptureManager:
             msg = prefix + format_captured_exceptions(exceptions)
             del exceptions[:]  # Don't keep exceptions alive longer.
             if hasattr(sys, "last_exc"):
-                sys.last_exc = None  # type: ignore[assignment]
+                # typeshed declares last_exc (as BaseException) only on Python 3.12+:
+                # the ignore is needed there, and unused when mypy targets older versions.
+                sys.last_exc = None  # type: ignore[assignment,unused-ignore]
             pytest.fail(msg, pytrace=False)
 
 
@@ -103,10 +104,31 @@ def format_captured_exceptions(exceptions: CapturedExceptions) -> str:
 
 
 def _is_exception_capture_enabled(item: pytest.Item) -> bool:
-    """returns if exception capture is disabled for the given test item."""
-    disabled = get_marker(item, "qt_no_exception_capture") or item.config.getini(
-        "qt_no_exception_capture"
-    )
+    """
+    Return whether Qt exception capture is enabled for the test item.
+
+    Raises ``pytest.UsageError`` if the ``qt_no_exception_capture`` marker has
+    invalid arguments.
+    """
+    marker = item.get_closest_marker("qt_no_exception_capture")
+    if marker is not None:
+        # The marker, with or without an argument, overrides the ini option.
+        if marker.kwargs or len(marker.args) > 1:
+            raise pytest.UsageError(
+                "qt_no_exception_capture marker accepts at most one positional "
+                f"bool argument, got args={marker.args!r} kwargs={marker.kwargs!r}"
+            )
+        if marker.args:
+            (disabled,) = marker.args
+            if not isinstance(disabled, bool):
+                raise pytest.UsageError(
+                    "qt_no_exception_capture marker argument must be a bool, "
+                    f"got {disabled!r} ({type(disabled).__name__})"
+                )
+        else:
+            disabled = True
+    else:
+        disabled = item.config.getini("qt_no_exception_capture")
     return not disabled
 
 
