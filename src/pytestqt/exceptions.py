@@ -81,7 +81,9 @@ class _QtExceptionCaptureManager:
             msg = prefix + format_captured_exceptions(exceptions)
             del exceptions[:]  # Don't keep exceptions alive longer.
             if hasattr(sys, "last_exc"):
-                sys.last_exc = None  # type: ignore[assignment]
+                # typeshed declares last_exc (as BaseException) only on Python 3.12+:
+                # the ignore is needed there, and unused when mypy targets older versions.
+                sys.last_exc = None  # type: ignore[assignment,unused-ignore]
             pytest.fail(msg, pytrace=False)
 
 
