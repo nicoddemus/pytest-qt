@@ -21,10 +21,14 @@ UNRELEASED
   re-enables exception capture for a test even when it is disabled in the ini file.
   The argument must be a ``bool``; anything else raises a ``pytest.UsageError``.
   Using the marker without arguments still disables capture (`#576`_).
+- ``pytest`` 7.0 or newer is now required.
+- Qt exception capture is now stopped even when a test's teardown fails. Previously
+  its excepthook stayed installed for the following tests (`#693`_).
 
 ..  _#402: https://github.com/pytest-dev/pytest-qt/issues/402
 ..  _#549: https://github.com/pytest-dev/pytest-qt/issues/549
 ..  _#576: https://github.com/pytest-dev/pytest-qt/issues/576
+..  _#693: https://github.com/pytest-dev/pytest-qt/pull/693
 
 4.5.0 (2025-07-01)
 ------------------
