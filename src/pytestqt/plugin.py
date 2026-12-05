@@ -179,13 +179,36 @@ def pytest_addoption(parser):
     )
 
 
+def _get_exception_capture_enabled(item: pytest.Item) -> bool:
+    """
+    Return whether Qt exception capture is enabled for the item, computing it
+    only once and storing it in the item's ``qt_exception_capture_enabled``
+    attribute: setup, call and teardown must agree even if a fixture applies
+    the marker in between, otherwise setup's capture manager would be missing
+    (or left running) in the later phases.
+    """
+    enabled: bool | None = getattr(item, "qt_exception_capture_enabled", None)
+    if enabled is None:
+        enabled = _is_exception_capture_enabled(item)
+        setattr(item, "qt_exception_capture_enabled", enabled)
+    return enabled
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    # Evaluate the qt_no_exception_capture marker of every item during
+    # collection, so an invalid marker argument aborts the run with a single
+    # error instead of failing each test.
+    for item in items:
+        _get_exception_capture_enabled(item)
+
+
 @pytest.hookimpl(wrapper=True, tryfirst=True)
 def pytest_runtest_setup(item):
     """
-    Hook called after before test setup starts, to start capturing exceptions
+    Hook called before test setup starts, to start capturing exceptions
     as early as possible.
     """
-    capture_enabled = _is_exception_capture_enabled(item)
+    capture_enabled = _get_exception_capture_enabled(item)
     if capture_enabled:
         item.qt_exception_capture_manager = _QtExceptionCaptureManager()
         item.qt_exception_capture_manager.start()
@@ -200,7 +223,7 @@ def pytest_runtest_setup(item):
 def pytest_runtest_call(item):
     result = yield
     _process_events()
-    capture_enabled = _is_exception_capture_enabled(item)
+    capture_enabled = _get_exception_capture_enabled(item)
     if capture_enabled:
         item.qt_exception_capture_manager.fail_if_exceptions_occurred("CALL")
     return result
@@ -218,7 +241,7 @@ def pytest_runtest_teardown(item):
     _process_events()
     result = yield
     _process_events()
-    capture_enabled = _is_exception_capture_enabled(item)
+    capture_enabled = _get_exception_capture_enabled(item)
     if capture_enabled:
         item.qt_exception_capture_manager.fail_if_exceptions_occurred("TEARDOWN")
         item.qt_exception_capture_manager.finish()
@@ -226,20 +249,27 @@ def pytest_runtest_teardown(item):
 
 
 def _process_events():
-    """Calls app.processEvents() while taking care of capturing exceptions
-    or not based on the given item's configuration.
-    """
+    """Calls app.processEvents() on the current QApplication, if any."""
     app = qt_api.QtWidgets.QApplication.instance()
     if app is not None:
         app.processEvents()
 
 
 def pytest_configure(config):
+    # Validate the ini option upfront, so an invalid value aborts the run with
+    # a single error instead of failing every test (#576).
+    try:
+        config.getini("qt_no_exception_capture")
+    except (ValueError, pytest.UsageError) as error:
+        raise pytest.UsageError(
+            f"invalid value for the qt_no_exception_capture ini option: {error}"
+        ) from error
+
     config.addinivalue_line(
         "markers",
         "qt_no_exception_capture([bool]): Disables pytest-qt's automatic "
-        "exception capture for just one test item. Pass False to re-enable "
-        "capture for the item, overriding the qt_no_exception_capture ini option.",
+        "exception capture for the marked tests (pass False to enable it "
+        "instead). Takes precedence over the qt_no_exception_capture ini option.",
     )
 
     config.addinivalue_line(

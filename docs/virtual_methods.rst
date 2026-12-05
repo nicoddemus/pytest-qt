@@ -73,12 +73,13 @@ Or even disable it for your entire project in your ``pytest.ini`` file:
     [pytest]
     qt_no_exception_capture = true
 
-The ini option accepts the usual boolean values understood by pytest
-(``true``/``false``, ``1``/``0``, ``yes``/``no``, ``on``/``off``), so
-``qt_no_exception_capture = false`` or ``qt_no_exception_capture = 0`` keeps the
-exception hook enabled.
-
 This might be desirable if you plan to install a custom exception hook.
+
+The ini option is parsed as a boolean by pytest, so it accepts values such as
+``true``/``false``, ``1``/``0``, ``yes``/``no`` and ``on``/``off``:
+``qt_no_exception_capture = false`` or ``qt_no_exception_capture = 0`` keeps the
+exception hook enabled. Any other value, including an empty one, is rejected as an
+error.
 
 .. versionchanged:: 4.6
 
@@ -89,12 +90,15 @@ This might be desirable if you plan to install a custom exception hook.
 Overriding the ini setting for individual tests
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The ``qt_no_exception_capture`` marker also accepts an optional boolean argument,
-and when present it takes precedence over the ini option. Using the marker without
-arguments is the same as ``qt_no_exception_capture(True)``.
+The ``qt_no_exception_capture`` marker always takes precedence over the ini option.
+It also accepts an optional boolean argument: ``qt_no_exception_capture(True)``
+disables capture (the same as using the marker without arguments), and
+``qt_no_exception_capture(False)`` enables it. When the marker is applied at several
+levels (module, class, function), the one closest to the test wins.
 
-The argument must be a ``bool``: any other value (such as ``0`` or ``"false"``),
-more than one argument or keyword arguments raise a ``pytest.UsageError``.
+The argument must be a ``bool``: passing any other value (such as ``0`` or
+``"false"``), more than one argument, or keyword arguments raises a
+``pytest.UsageError``.
 
 For example, you can disable exception capture for the entire project and
 re-enable it only for a few specific tests:
@@ -108,7 +112,7 @@ re-enable it only for a few specific tests:
 
     @pytest.mark.qt_no_exception_capture(False)
     def test_buttons(qtbot):
-        # exceptions in virtual methods will fail this test, even though
+        # Exceptions in virtual methods fail this test, even though
         # capture is disabled in the ini file.
         ...
 
@@ -127,5 +131,5 @@ re-enable it only for a few specific tests:
 .. note::
 
     As explained in the note at the top of the page, ``PySide6 6.5.2+`` has its own
-    exception capture mechanism, so this option has no effect when using this
-    library.
+    exception capture mechanism, so disabling or enabling exception capture (with
+    the ini option or the marker) has no effect when using this library.

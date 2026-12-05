@@ -168,7 +168,7 @@ def test_exception_capture_ini_and_marker_precedence(
     marker_decorator: str,
     expected_enabled: bool,
 ) -> None:
-    """Explicit marker values override an ini setting parsed as a boolean."""
+    """The ini option is parsed as a boolean, and the marker (with or without an argument) overrides it."""
     pytester.makeini(f"[pytest]\nqt_no_exception_capture = {ini_value}")
     pytester.makepyfile(
         f"""
@@ -188,7 +188,7 @@ def test_exception_capture_ini_and_marker_precedence(
 def test_exception_capture_invalid_ini_value(
     pytester: pytest.Pytester, ini_value: str
 ) -> None:
-    """Values that are not booleans in the ini option are reported as errors."""
+    """Non-boolean ini values, including an empty one, are reported as usage errors."""
     pytester.makeini(f"[pytest]\nqt_no_exception_capture = {ini_value}")
     pytester.makepyfile(
         """
@@ -197,8 +197,13 @@ def test_exception_capture_invalid_ini_value(
         """
     )
     result = pytester.runpytest("-q")
-    result.stdout.fnmatch_lines([f"*UsageError: invalid truth value '{ini_value}'*"])
-    assert result.parseoutcomes().get("passed", 0) == 0
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(
+        [
+            "ERROR: invalid value for the qt_no_exception_capture ini option: "
+            f"*invalid truth value '{ini_value}'*"
+        ]
+    )
 
 
 @pytest.mark.parametrize(
@@ -208,7 +213,7 @@ def test_exception_capture_invalid_ini_value(
 def test_exception_capture_marker_invalid_argument(
     pytester: pytest.Pytester, marker_args: str
 ) -> None:
-    """The marker only accepts a single positional bool argument."""
+    """The marker accepts at most one positional bool argument."""
     pytester.makepyfile(
         f"""
         import pytest
@@ -219,8 +224,8 @@ def test_exception_capture_marker_invalid_argument(
         """
     )
     result = pytester.runpytest("-q")
-    result.stdout.fnmatch_lines(["*UsageError: qt_no_exception_capture marker*"])
-    assert result.parseoutcomes().get("passed", 0) == 0
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(["ERROR: qt_no_exception_capture marker*"])
 
 
 @pytest.mark.parametrize("scope", ["class", "module"])

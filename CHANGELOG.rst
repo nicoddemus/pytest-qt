@@ -11,12 +11,15 @@ UNRELEASED
   ``"pytest-qt-qapp"`` (`#402`_).
 - The ``qt_no_exception_capture`` ini option is now parsed as a boolean. Previously any
   non-empty value disabled exception capture, so ``qt_no_exception_capture = 0`` or
-  ``qt_no_exception_capture = false`` would disable it by mistake; these values now
-  keep exception capture enabled (`#576`_).
+  ``qt_no_exception_capture = false`` would unexpectedly disable it; these values now
+  keep exception capture enabled.
+  **Breaking change**: values that are not booleans, such as ``always`` or an empty value,
+  are now rejected with an error at startup. Previously a non-empty value disabled capture
+  and an empty value was ignored (`#576`_).
 - The ``qt_no_exception_capture`` marker now accepts an optional boolean argument which
   takes precedence over the ini option: ``@pytest.mark.qt_no_exception_capture(False)``
   re-enables exception capture for a test even when it is disabled in the ini file.
-  The argument must be a ``bool``, otherwise a ``pytest.UsageError`` is raised.
+  The argument must be a ``bool``; anything else raises a ``pytest.UsageError``.
   Using the marker without arguments still disables capture (`#576`_).
 
 ..  _#402: https://github.com/pytest-dev/pytest-qt/issues/402

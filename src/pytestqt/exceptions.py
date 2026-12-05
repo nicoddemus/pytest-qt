@@ -105,10 +105,15 @@ def format_captured_exceptions(exceptions: CapturedExceptions) -> str:
 
 
 def _is_exception_capture_enabled(item: pytest.Item) -> bool:
-    """Return whether Qt exception capture is enabled for the test item."""
+    """
+    Return whether Qt exception capture is enabled for the test item.
+
+    Raises ``pytest.UsageError`` if the ``qt_no_exception_capture`` marker has
+    invalid arguments.
+    """
     marker = get_marker(item, "qt_no_exception_capture")
     if marker is not None:
-        # Explicit mark values override the project-wide ini configuration.
+        # The marker, with or without an argument, overrides the ini option.
         if marker.kwargs or len(marker.args) > 1:
             raise pytest.UsageError(
                 "qt_no_exception_capture marker accepts at most one positional "
