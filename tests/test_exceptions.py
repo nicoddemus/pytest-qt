@@ -157,9 +157,9 @@ def test_no_capture(pytester: pytest.Pytester, no_capture_by_marker: bool) -> No
         ("1", "", False),
         ("0", "@pytest.mark.qt_no_exception_capture", False),
         ("1", "@pytest.mark.qt_no_exception_capture(False)", True),
-        ("1", "@pytest.mark.qt_no_exception_capture(0)", True),
         ("0", "@pytest.mark.qt_no_exception_capture(True)", False),
-        ("0", "@pytest.mark.qt_no_exception_capture(1)", False),
+        ("false", "", True),
+        ("true", "", False),
     ],
 )
 def test_exception_capture_ini_and_marker_precedence(
@@ -182,6 +182,83 @@ def test_exception_capture_ini_and_marker_precedence(
     )
     result = pytester.runpytest("-q")
     result.assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize("ini_value", ["", "always"])
+def test_exception_capture_invalid_ini_value(
+    pytester: pytest.Pytester, ini_value: str
+) -> None:
+    """Values that are not booleans in the ini option are reported as errors."""
+    pytester.makeini(f"[pytest]\nqt_no_exception_capture = {ini_value}")
+    pytester.makepyfile(
+        """
+        def test_capture_setting(qtbot):
+            pass
+        """
+    )
+    result = pytester.runpytest("-q")
+    result.stdout.fnmatch_lines([f"*UsageError: invalid truth value '{ini_value}'*"])
+    assert result.parseoutcomes().get("passed", 0) == 0
+
+
+@pytest.mark.parametrize(
+    "marker_args",
+    ['"false"', '"0"', "0", "1", "None", "True, False", "disabled=False"],
+)
+def test_exception_capture_marker_invalid_argument(
+    pytester: pytest.Pytester, marker_args: str
+) -> None:
+    """The marker only accepts a single positional bool argument."""
+    pytester.makepyfile(
+        f"""
+        import pytest
+
+        @pytest.mark.qt_no_exception_capture({marker_args})
+        def test_capture_setting(qtbot):
+            pass
+        """
+    )
+    result = pytester.runpytest("-q")
+    result.stdout.fnmatch_lines(["*UsageError: qt_no_exception_capture marker*"])
+    assert result.parseoutcomes().get("passed", 0) == 0
+
+
+@pytest.mark.parametrize("scope", ["class", "module"])
+def test_exception_capture_function_marker_overrides_outer_marker(
+    pytester: pytest.Pytester, scope: str
+) -> None:
+    """A function-level marker takes precedence over class/module-level ones."""
+    if scope == "module":
+        code = """
+            import pytest
+            from pytestqt.exceptions import _is_exception_capture_enabled
+
+            pytestmark = pytest.mark.qt_no_exception_capture
+
+            @pytest.mark.qt_no_exception_capture(False)
+            def test_capture_enabled(request):
+                assert _is_exception_capture_enabled(request.node)
+
+            def test_capture_disabled(request):
+                assert not _is_exception_capture_enabled(request.node)
+            """
+    else:
+        code = """
+            import pytest
+            from pytestqt.exceptions import _is_exception_capture_enabled
+
+            @pytest.mark.qt_no_exception_capture
+            class TestCapture:
+                @pytest.mark.qt_no_exception_capture(False)
+                def test_capture_enabled(self, request):
+                    assert _is_exception_capture_enabled(request.node)
+
+                def test_capture_disabled(self, request):
+                    assert not _is_exception_capture_enabled(request.node)
+            """
+    pytester.makepyfile(code)
+    result = pytester.runpytest("-q")
+    result.assert_outcomes(passed=2)
 
 
 def test_no_capture_preserves_custom_excepthook(pytester: pytest.Pytester) -> None:

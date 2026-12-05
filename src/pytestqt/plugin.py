@@ -237,8 +237,9 @@ def _process_events():
 def pytest_configure(config):
     config.addinivalue_line(
         "markers",
-        "qt_no_exception_capture: Disables pytest-qt's automatic exception "
-        "capture for just one test item.",
+        "qt_no_exception_capture([bool]): Disables pytest-qt's automatic "
+        "exception capture for just one test item. Pass False to re-enable "
+        "capture for the item, overriding the qt_no_exception_capture ini option.",
     )
 
     config.addinivalue_line(

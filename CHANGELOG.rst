@@ -16,6 +16,7 @@ UNRELEASED
 - The ``qt_no_exception_capture`` marker now accepts an optional boolean argument which
   takes precedence over the ini option: ``@pytest.mark.qt_no_exception_capture(False)``
   re-enables exception capture for a test even when it is disabled in the ini file.
+  The argument must be a ``bool``, otherwise a ``pytest.UsageError`` is raised.
   Using the marker without arguments still disables capture (`#576`_).
 
 ..  _#402: https://github.com/pytest-dev/pytest-qt/issues/402

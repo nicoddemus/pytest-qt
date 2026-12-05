@@ -93,6 +93,9 @@ The ``qt_no_exception_capture`` marker also accepts an optional boolean argument
 and when present it takes precedence over the ini option. Using the marker without
 arguments is the same as ``qt_no_exception_capture(True)``.
 
+The argument must be a ``bool``: any other value (such as ``0`` or ``"false"``),
+more than one argument or keyword arguments raise a ``pytest.UsageError``.
+
 For example, you can disable exception capture for the entire project and
 re-enable it only for a few specific tests:
 

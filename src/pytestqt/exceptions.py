@@ -109,7 +109,20 @@ def _is_exception_capture_enabled(item: pytest.Item) -> bool:
     marker = get_marker(item, "qt_no_exception_capture")
     if marker is not None:
         # Explicit mark values override the project-wide ini configuration.
-        disabled = bool(marker.args[0]) if marker.args else True
+        if marker.kwargs or len(marker.args) > 1:
+            raise pytest.UsageError(
+                "qt_no_exception_capture marker accepts at most one positional "
+                f"bool argument, got args={marker.args!r} kwargs={marker.kwargs!r}"
+            )
+        if marker.args:
+            (disabled,) = marker.args
+            if not isinstance(disabled, bool):
+                raise pytest.UsageError(
+                    "qt_no_exception_capture marker argument must be a bool, "
+                    f"got {disabled!r} ({type(disabled).__name__})"
+                )
+        else:
+            disabled = True
     else:
         disabled = item.config.getini("qt_no_exception_capture")
     return not disabled
