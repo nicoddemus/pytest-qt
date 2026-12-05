@@ -71,9 +71,47 @@ Or even disable it for your entire project in your ``pytest.ini`` file:
 .. code-block:: ini
 
     [pytest]
-    qt_no_exception_capture = 1
+    qt_no_exception_capture = true
+
+The ini option accepts the usual boolean values understood by pytest
+(``true``/``false``, ``1``/``0``, ``yes``/``no``, ``on``/``off``), so
+``qt_no_exception_capture = false`` or ``qt_no_exception_capture = 0`` keeps the
+exception hook enabled.
 
 This might be desirable if you plan to install a custom exception hook.
+
+.. versionchanged:: 4.6
+
+    The ``qt_no_exception_capture`` ini option is now parsed as a boolean.
+    Previously any non-empty value, including ``0`` and ``false``, disabled
+    exception capture.
+
+Overriding the ini setting for individual tests
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``qt_no_exception_capture`` marker also accepts an optional boolean argument,
+and when present it takes precedence over the ini option. Using the marker without
+arguments is the same as ``qt_no_exception_capture(True)``.
+
+For example, you can disable exception capture for the entire project and
+re-enable it only for a few specific tests:
+
+.. code-block:: ini
+
+    [pytest]
+    qt_no_exception_capture = true
+
+.. code-block:: python
+
+    @pytest.mark.qt_no_exception_capture(False)
+    def test_buttons(qtbot):
+        # exceptions in virtual methods will fail this test, even though
+        # capture is disabled in the ini file.
+        ...
+
+.. versionadded:: 4.6
+
+    The ``qt_no_exception_capture`` marker now accepts a boolean argument.
 
 
 .. note::
