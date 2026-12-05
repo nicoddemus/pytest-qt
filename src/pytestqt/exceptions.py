@@ -10,7 +10,6 @@ from typing import Optional
 
 import pytest
 from typing_extensions import Unpack
-from pytestqt.utils import get_marker
 
 CapturedException = tuple[type[BaseException], BaseException, Optional[TracebackType]]
 CapturedExceptions = list[CapturedException]
@@ -111,7 +110,7 @@ def _is_exception_capture_enabled(item: pytest.Item) -> bool:
     Raises ``pytest.UsageError`` if the ``qt_no_exception_capture`` marker has
     invalid arguments.
     """
-    marker = get_marker(item, "qt_no_exception_capture")
+    marker = item.get_closest_marker("qt_no_exception_capture")
     if marker is not None:
         # The marker, with or without an argument, overrides the ini option.
         if marker.kwargs or len(marker.args) > 1:
