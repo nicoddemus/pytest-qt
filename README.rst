@@ -174,6 +174,7 @@ Many thanks to:
 - Roman Yurchak (`@rth <https://github.com/rth>`_)
 - Christian Karl (`@karlch <https://github.com/karlch>`_)
 - Manuel Bote (`@mboteriv <https://github.com/mboteriv>`_)
+- `@Max-WX-Chen <https://github.com/Max-WX-Chen>`_
 
 **Powered by**
 
